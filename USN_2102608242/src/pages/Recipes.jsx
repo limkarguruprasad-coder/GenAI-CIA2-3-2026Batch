@@ -1,0 +1,25 @@
+import { BookOpen, ChefHat, Clock3, Heart, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import PageHeader from '../components/PageHeader'
+import Badge from '../components/Badge'
+import { useApp } from '../context/AppContext'
+import { fetchSavedRecipes, recommendRecipes, saveRecipe } from '../services/recipeService'
+import { motion } from 'motion/react'
+
+export default function Recipes() {
+  const { inventory, householdId, syncStatus, inventoryError, notify, refreshInventory } = useApp()
+  const [recipes, setRecipes] = useState([])
+  const [saved, setSaved] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => { if (syncStatus === 'synced' && householdId) fetchSavedRecipes(householdId).then(setSaved).catch(() => {}) }, [syncStatus, householdId])
+  const generate = async () => { setLoading(true); setError(''); try { const result = await recommendRecipes('Recommend practical recipes using my current inventory. Prioritize ingredients nearing expiry and clearly identify missing ingredients.', householdId); setRecipes(result.recipes || []); if (result.caveats?.length) notify(result.caveats[0]) } catch (e) { setError(e.message || 'Could not generate recipes.') } finally { setLoading(false) } }
+  const handleSave = async recipe => { try { const row = await saveRecipe(householdId, recipe); setSaved(current => [row, ...current]); notify(`${recipe.title} saved`) } catch (e) { notify(e.message || 'Could not save recipe') } }
+  return <><PageHeader eyebrow="Cook what you have" title="AI recipes" description="Gemini reads your household inventory, prioritizes food nearing expiry, and separates owned ingredients from missing ones." action={<motion.button whileHover={{ y: -2 }} whileTap={{ scale: .97 }} className="btn-primary" onClick={generate} disabled={loading || syncStatus !== 'synced'}><Sparkles size={17} /> {loading ? 'Generating...' : syncStatus === 'synced' ? 'Generate from basket' : 'Waiting for household sync'}</motion.button>} />
+    {syncStatus !== 'synced' && <div className="mb-6 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800"><strong>Household sync is unavailable.</strong> {inventoryError || 'Sign in and connect a household before generating recipes.'}<button onClick={() => refreshInventory()} className="ml-2 font-bold underline">Retry</button></div>}
+    {error && <div className="mb-6 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+    {!recipes.length && <div className="card p-10 text-center"><ChefHat className="mx-auto text-emerald-600" size={34} /><h2 className="mt-4 text-xl font-extrabold">Your next meal starts with your basket</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">{inventory.length ? `${inventory.length} inventory item${inventory.length === 1 ? '' : 's'} available. Generate recipes to see expiry-aware ideas, missing ingredients, and alternatives.` : 'Add ingredients to inventory first so Gemini can make grounded suggestions.'}</p></div>}
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{recipes.map(recipe => <motion.article className="card p-5" key={recipe.title} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .28 }}><div className="flex items-start justify-between gap-3"><div><Badge tone="green">AI suggestion</Badge><h2 className="mt-4 text-xl font-extrabold">{recipe.title}</h2></div><button onClick={() => handleSave(recipe)} className="rounded-xl bg-emerald-50 p-2 text-emerald-700" title="Save recipe"><Heart size={18} /></button></div><p className="mt-2 text-sm text-slate-500">{recipe.description}</p><div className="mt-4 flex flex-wrap gap-2"><Badge><Clock3 size={13} /> {recipe.prep_time_mins} min</Badge><Badge>{recipe.servings} servings</Badge>{recipe.estimated_cost != null && <Badge>Estimated ₹{recipe.estimated_cost.toFixed(2)}</Badge>}</div><div className="mt-5"><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Ingredients</p><ul className="mt-2 space-y-1 text-sm text-slate-600">{recipe.ingredients.map((item, index) => <li key={index}>• {typeof item === 'string' ? item : `${item.name}: ${item.quantity || ''} ${item.unit || ''}${item.available === false ? ' · missing' : ''}`}</li>)}</ul></div><div className="mt-5"><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">How to make it</p><p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{recipe.instructions}</p></div></motion.article>)}</div>
+    {saved.length > 0 && <div className="mt-8 card p-6"><div className="flex items-center gap-2"><BookOpen size={18} className="text-emerald-600" /><h2 className="text-lg font-extrabold">Saved recipes</h2></div><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{saved.map(recipe => <div key={recipe.id} className="rounded-2xl bg-emerald-50 p-4"><p className="font-bold">{recipe.title}</p><p className="mt-1 text-xs text-slate-500">{recipe.prep_time_mins || 0} min · {recipe.servings || 2} servings</p></div>)}</div></div>}
+  </>
+}

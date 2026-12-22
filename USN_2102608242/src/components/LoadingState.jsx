@@ -1,0 +1,1 @@
+export default function LoadingState({ label = 'Loading your basket…' }) { return <div className="card flex min-h-48 items-center justify-center gap-3 p-8 text-sm font-semibold text-slate-500"><span className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-100 border-t-emerald-600" />{label}</div> }

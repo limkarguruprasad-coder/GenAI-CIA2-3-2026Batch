@@ -1,0 +1,2 @@
+import { Leaf } from 'lucide-react'
+export default function Logo({ compact = false }) { return <div className="flex items-center gap-2.5"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><Leaf size={20} strokeWidth={2.5} /></div>{!compact && <div><div className="font-extrabold tracking-tight text-[#16362b]">SmartBasket</div><div className="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-600">AI grocery OS</div></div>}</div> }
